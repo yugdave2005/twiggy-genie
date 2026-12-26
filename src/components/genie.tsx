@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CartPanel } from "./cart-panel";
 import { Avatar, Icon } from "./marks";
 import { Reply } from "./reply";
+import { dishesFor } from "./stage/dishes";
+import { DishStage } from "./stage/dish-stage";
 import { Tracker } from "./tracker";
 import { api, type Cart, type Order, type Profile } from "./types";
 import { speak, useVoice } from "./use-voice";
@@ -30,6 +32,7 @@ const textOf = (m?: UIMessage) => m?.parts.map((p) => (p.type === "text" ? p.tex
 export function Genie({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [input, setInput] = useState("");
+  const [dishes] = useState(() => dishesFor(profile));
   const [cart, setCart] = useState<Cart | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -78,7 +81,7 @@ export function Genie({ profile }: { profile: Profile }) {
   }, []);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end" });
+    if (messages.length) bottom.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
 
   // Live tracking: the server pushes each status change over SSE.
@@ -127,15 +130,28 @@ export function Genie({ profile }: { profile: Profile }) {
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
             {messages.length === 0 && (
-              <div className="pt-[8vh]">
-                <h1 className="max-w-md font-display text-3xl font-bold text-balance md:text-4xl">What do you feel like eating{profile.name ? `, ${profile.name}` : ""}?</h1>
-                <p className="mt-3 max-w-md text-soft">
-                  {profile.city}, {profile.diet === "nonveg" ? "non-veg" : profile.diet}
-                  {profile.allergens.length > 0 && `, avoiding ${profile.allergens.join(", ").replace(/_/g, " ")}`}. Genie never adds a dish that breaks these.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-2">
+              <div className="flex min-h-full flex-col gap-4">
+                <div>
+                  <h1 className="font-display text-3xl leading-tight font-bold text-balance md:text-4xl">What do you feel like eating{profile.name ? `, ${profile.name}` : ""}?</h1>
+                  <p className="mt-1 text-soft">
+                    {profile.city}, {profile.diet === "nonveg" ? "non-veg" : profile.diet}
+                    {profile.allergens.length > 0 && `, avoiding ${profile.allergens.join(", ").replace(/_/g, " ")}`}. Genie never adds a dish that breaks these.
+                  </p>
+                </div>
+                {dishes.length > 0 && (
+                  <DishStage
+                    dishes={dishes}
+                    className="stage min-h-[26rem] flex-1 rounded-3xl"
+                    action={(d) => (
+                      <button className="shrink-0 rounded-full bg-white px-6 py-3 font-semibold text-ink transition-colors hover:bg-ink hover:text-white" onClick={() => say(d.ask)}>
+                        Get me this
+                      </button>
+                    )}
+                  />
+                )}
+                <div className="flex flex-wrap gap-2">
                   {chips.map((c) => (
-                    <button key={c} className="btn-quiet" onClick={() => say(c)}>
+                    <button key={c} className="btn-quiet rounded-full" onClick={() => say(c)}>
                       {c}
                     </button>
                   ))}

@@ -75,6 +75,10 @@ Computed from `placed_at` and the clock on each read, so there is no worker or c
 
 A budget stated for this order is passed as `max_total` and blocks the preview. The saved default budget caps dish prices in search and only warns on totals, since ordering for two is normal.
 
+## The 3D dishes
+
+`src/components/stage` draws six dishes with three.js. They are modelled in code, so there are no image or model files. three.js is loaded only when a stage is on screen (about 150 KB compressed) and drawing stops when it is hidden. People who ask for reduced motion get still pictures, and without WebGL the words and buttons still work. After login, only dishes that fit the person's city, diet and allergies are shown; the server still checks every order.
+
 ## Dataset decisions
 
 Full list in [docs/DATA_NOTES.md](docs/DATA_NOTES.md). The main ones: 8 injected descriptions are stored unchanged but never served; 9 closed restaurants can't take orders; repeated dish names keep their own ids; empty results explain why.

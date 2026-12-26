@@ -1,8 +1,10 @@
 "use client";
-// Logged-out page: what Genie does, plus log in / sign up.
+// Logged-out page: the 3D dish stage, plus log in / sign up.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProfileFields, readFields } from "./profile-fields";
+import { DISHES } from "./stage/dishes";
+import { DishStage } from "./stage/dish-stage";
 import { api } from "./types";
 
 const DEMOS = [
@@ -15,6 +17,7 @@ export function Welcome() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [color, setColor] = useState(DISHES[0].bg);
 
   async function go(action: "login" | "signup", body: object) {
     setBusy(true);
@@ -36,21 +39,24 @@ export function Welcome() {
   }
 
   return (
-    <main className="mx-auto grid min-h-full max-w-5xl content-center gap-10 px-5 py-10 md:grid-cols-[1.1fr_1fr] md:gap-16">
-      <section className="self-center">
-        <p className="font-display text-xl font-bold text-leaf">Twiggy</p>
-        <h1 className="mt-6 max-w-md font-display text-4xl leading-[1.08] font-bold text-balance md:text-5xl">
-          Tell Genie what you feel like eating
-        </h1>
-        <p className="mt-6 w-fit max-w-sm rounded-2xl rounded-bl-sm bg-sprout px-4 py-3 text-lg">
-          Something spicy under ₹300, here in 30 minutes. No peanuts, I&apos;m vegetarian.
-        </p>
-        <p className="mt-6 max-w-md text-soft">
-          Genie searches 120 restaurants in six cities, leaves out anything your diet or allergies rule out, and orders only after you say yes.
-        </p>
-      </section>
+    <main className="min-h-dvh transition-colors duration-700 lg:grid lg:h-dvh lg:grid-cols-[1fr_27rem]" style={{ backgroundColor: color }}>
+      <DishStage
+        dishes={DISHES}
+        onChange={(d) => setColor(d.bg)}
+        className="stage h-[88dvh] lg:h-dvh"
+        heading={
+          <p className="p-5 font-display text-2xl font-bold md:p-8">Twiggy Genie</p>
+        }
+        action={() => (
+          <a href="#start" className="shrink-0 rounded-full bg-white px-6 py-3.5 font-semibold text-ink transition-colors hover:bg-ink hover:text-white lg:hidden">
+            Order this
+          </a>
+        )}
+      />
 
-      <section className="self-center rounded-2xl border border-line bg-card p-5 md:p-6">
+      <section id="start" className="rounded-t-3xl bg-card p-6 lg:flex lg:flex-col lg:justify-center lg:overflow-y-auto lg:rounded-none lg:p-10">
+        <h1 className="font-display text-4xl leading-[1.02] font-bold text-balance">Say what you feel like eating</h1>
+        <p className="mt-3 mb-8 text-soft">Genie finds it, checks it against your diet and allergies, and orders only when you say yes.</p>
         <h2 className="font-display text-xl font-bold">{mode === "login" ? "Log in" : "Create your account"}</h2>
         <form onSubmit={submit} className="mt-4 space-y-4">
           {mode === "signup" && (
