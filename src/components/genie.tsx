@@ -1,13 +1,15 @@
 "use client";
 // The main screen: chat on the left, live cart and order tracking on the right (a drawer on phones).
 import { useChat } from "@ai-sdk/react";
-import type { DynamicToolUIPart, UIMessage } from "ai";
+import type { UIMessage } from "ai";
 import { DefaultChatTransport } from "ai/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CartPanel, STATUS_TEXT, Tracker } from "./cart-panel";
-import { ToolCard, toolResult } from "./tool-card";
+import { CartPanel } from "./cart-panel";
+import { Avatar, Icon } from "./marks";
+import { Reply } from "./reply";
+import { Tracker } from "./tracker";
 import { api, type Cart, type Order, type Profile } from "./types";
 import { speak, useVoice } from "./use-voice";
 
@@ -30,12 +32,10 @@ export function Genie({ profile }: { profile: Profile }) {
   const [input, setInput] = useState("");
   const [cart, setCart] = useState<Cart | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [updates, setUpdates] = useState<{ after: number; text: string }[]>([]); // status changes pushed into the chat
   const [drawer, setDrawer] = useState(false);
   const [aloud, setAloud] = useState(false);
   const [chips, setChips] = useState<string[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
-  const count = useRef(0);
 
   const { messages, sendMessage, status, error, stop } = useChat({
     transport,
@@ -78,47 +78,30 @@ export function Genie({ profile }: { profile: Profile }) {
   }, []);
 
   useEffect(() => {
-    count.current = messages.length;
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [messages, updates]);
+  }, [messages, status]);
 
   // Live tracking: the server pushes each status change over SSE.
   const liveId = order && order.status !== "DELIVERED" && order.status !== "CANCELLED" ? order.order_id : null;
-  const seen = useRef("");
   useEffect(() => {
     if (!liveId) return;
     const source = new EventSource(`/api/orders/stream?id=${encodeURIComponent(liveId)}`);
-    source.onmessage = (e) => {
-      const next = JSON.parse(e.data) as Order;
-      setOrder(next);
-      const key = `${next.order_id}:${next.status}`;
-      // Skip the first message (we already know that status) and repeats after a reconnect.
-      if (seen.current.startsWith(next.order_id) && seen.current !== key)
-        setUpdates((u) => [...u, { after: count.current, text: `${STATUS_TEXT[next.status]}: ${next.restaurant.name}` }]);
-      seen.current = key;
-      if (next.status === "DELIVERED" || next.status === "CANCELLED") source.close();
-    };
+    source.onmessage = (e) => setOrder(JSON.parse(e.data) as Order); // the card in the chat redraws itself
     return () => source.close();
   }, [liveId]);
 
+  // The chat already shows this order's card if it was placed here; the side panel is for after a reload.
+  const inChat = messages.some((m) => m.parts.some((p) => p.type === "dynamic-tool" && p.toolName === "place_order" && p.state === "output-available"));
+
   const side = (
     <div className="space-y-4">
-      {order && <Tracker order={order} onChange={setOrder} />}
+      {liveId && order && !inChat && <Tracker order={order} onChange={setOrder} compact />}
       <section className="rounded-xl border border-line bg-card p-4">
         <h2 className="mb-2 font-display text-lg font-bold">Your cart</h2>
         <CartPanel cart={cart} onChange={setCart} onSay={say} busy={busy} />
       </section>
     </div>
   );
-  const pushed = (after: number) =>
-    updates
-      .filter((u) => u.after === after)
-      .map((u) => (
-        <p key={u.text} role="status" className="mx-auto w-fit rounded-full border border-line bg-card px-3 py-1 text-sm">
-          {u.text}
-        </p>
-      ));
-
   return (
     <div className="mx-auto flex h-dvh max-w-6xl flex-col">
       <header className="flex items-center gap-3 px-4 py-3">
@@ -142,7 +125,7 @@ export function Genie({ profile }: { profile: Profile }) {
 
       <div className="relative flex min-h-0 flex-1 gap-5 lg:px-4">
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+          <div className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
             {messages.length === 0 && (
               <div className="pt-[8vh]">
                 <h1 className="max-w-md font-display text-3xl font-bold text-balance md:text-4xl">What do you feel like eating{profile.name ? `, ${profile.name}` : ""}?</h1>
@@ -159,18 +142,20 @@ export function Genie({ profile }: { profile: Profile }) {
                 </div>
               </div>
             )}
-            {pushed(0)}
             {messages.map((m, i) => (
               <div key={m.id} className="space-y-3">
                 {m.role === "user" ? (
                   <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-sprout px-4 py-2.5">{textOf(m)}</p>
                 ) : (
-                  <Reply message={m} live={i === messages.length - 1 && !busy} onSay={say} />
+                  <Reply message={m} live={i === messages.length - 1 && !busy} working={i === messages.length - 1 && busy} order={order} onOrder={setOrder} onSay={say} />
                 )}
-                {pushed(i + 1)}
               </div>
             ))}
-            {status === "submitted" && <p className="typing text-sm text-soft">Genie is thinking...</p>}
+            {status === "submitted" && (
+              <p className="flex items-center gap-3 text-sm text-soft">
+                <Avatar /> <span className="typing">Genie is thinking...</span>
+              </p>
+            )}
             {error && (
               <p role="alert" className="rounded-lg border border-chilli/40 bg-card px-3 py-2 text-sm text-chilli">
                 {readError(error)}
@@ -180,7 +165,7 @@ export function Genie({ profile }: { profile: Profile }) {
           </div>
 
           <form
-            className="flex items-end gap-2 px-4 pt-2 pb-4"
+            className="mx-4 mt-2 mb-3 flex items-center gap-1 rounded-2xl border border-line bg-white p-1.5 focus-within:border-leaf"
             onSubmit={(e) => {
               e.preventDefault();
               say(input);
@@ -192,25 +177,32 @@ export function Genie({ profile }: { profile: Profile }) {
               maxLength={1000}
               aria-label="Message Genie"
               placeholder={voice.listening ? "Listening..." : "Message Genie"}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-white px-4 py-3 text-base"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base outline-none!"
             />
             {voice.supported && (
-              <button type="button" aria-pressed={voice.listening} disabled={busy} onClick={voice.toggle} className={`rounded-xl border px-3 py-3 font-medium ${voice.listening ? "border-chilli bg-chilli text-white" : "border-line bg-white"}`}>
-                {voice.listening ? "Stop" : "Speak"}
+              <button
+                type="button"
+                aria-label={voice.listening ? "Stop listening" : "Speak your order"}
+                aria-pressed={voice.listening}
+                disabled={busy}
+                onClick={voice.toggle}
+                className={`grid size-11 place-items-center rounded-xl ${voice.listening ? "bg-chilli text-white" : "text-soft hover:bg-paper"}`}
+              >
+                <Icon name="mic" />
               </button>
             )}
             {busy ? (
-              <button type="button" className="btn rounded-xl py-3" onClick={() => stop()}>
-                Stop
+              <button type="button" aria-label="Stop" className="grid size-11 place-items-center rounded-xl bg-leaf text-white" onClick={() => stop()}>
+                <Icon name="stop" />
               </button>
             ) : (
-              <button className="btn rounded-xl py-3" disabled={!input.trim()}>
-                Send
+              <button aria-label="Send" className="grid size-11 place-items-center rounded-xl bg-leaf text-white hover:bg-leaf-dark" disabled={!input.trim()}>
+                <Icon name="send" />
               </button>
             )}
           </form>
           {voice.supported && (
-            <label className="-mt-2 flex items-center gap-2 px-5 pb-3 text-sm text-soft">
+            <label className="-mt-1 flex items-center gap-2 px-5 pb-3 text-sm text-soft">
               <input type="checkbox" checked={aloud} onChange={(e) => setAloud(e.target.checked)} className="accent-leaf" />
               Read replies aloud
             </label>
@@ -220,21 +212,6 @@ export function Genie({ profile }: { profile: Profile }) {
         <aside className="hidden w-80 shrink-0 overflow-y-auto py-4 lg:block">{side}</aside>
         {drawer && <aside className="absolute inset-0 z-10 overflow-y-auto bg-paper p-4 lg:hidden">{side}</aside>}
       </div>
-    </div>
-  );
-}
-
-function Reply({ message, live, onSay }: { message: UIMessage; live: boolean; onSay: (t: string) => void }) {
-  // Only the last preview in a message can still be confirmed.
-  const tools = message.parts.filter((p): p is DynamicToolUIPart => p.type === "dynamic-tool");
-  const lastPreview = tools.findLast((t) => t.toolName === "preview_order" && toolResult(t) && !toolResult(t)!.failed);
-  return (
-    <div className="max-w-2xl space-y-3">
-      {message.parts.map((p, i) => {
-        if (p.type === "text" && p.text.trim()) return <p key={i} className="leading-relaxed whitespace-pre-wrap">{p.text}</p>;
-        if (p.type === "dynamic-tool") return <ToolCard key={p.toolCallId} part={p} live={live && (p.toolName !== "preview_order" || p === lastPreview)} onSay={onSay} />;
-        return null;
-      })}
     </div>
   );
 }

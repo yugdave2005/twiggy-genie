@@ -62,11 +62,33 @@ button:disabled {
     opacity: 0.25;
   }
 }
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pulse-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(243 182 31 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgb(243 182 31 / 0);
+  }
+}
 .typing {
   animation: blink 1.2s infinite;
 }
+.pop {
+  animation: pop 0.3s ease-out;
+}
+.pulse {
+  animation: pulse-ring 1.5s infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .typing {
+  .typing,
+  .pop,
+  .pulse {
     animation: none;
   }
 }

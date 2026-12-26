@@ -159,8 +159,9 @@ export function computeStatus(o: OrderRow, now = new Date()) {
 
 export function orderView(o: OrderRow, now = new Date()) {
   const { status, timeline } = computeStatus(o, now);
-  const deliverAt = new Date(o.placedAt.getTime() + (o.etaMinutes * 60_000) / speed());
-  const remaining = status === "DELIVERED" || status === "CANCELLED" ? 0 : Math.max(0, Math.ceil((deliverAt.getTime() - now.getTime()) / 60_000));
+  // Uses the same clock as the status, so with a demo speed-up a new 25-minute order still says 25 minutes.
+  const elapsed = ((now.getTime() - o.placedAt.getTime()) / 60_000) * speed();
+  const remaining = status === "DELIVERED" || status === "CANCELLED" ? 0 : Math.max(0, Math.ceil(o.etaMinutes - elapsed));
   return {
     order_id: o.id,
     status,

@@ -12,7 +12,7 @@ Marks are per area in the brief. "Tested" means tested locally. **Mandatory item
 | M6 | Eval script, 25+ intents, results in README | Evals (10) | `evals/run.ts` | runner yes; real run **not done** | [ ] |
 | C1 | `POST /api/eval/token` | gates hidden tests | `src/app/api/eval/token` | yes | [ ] |
 | E1 | Deployment, README, ARCHITECTURE, tests | Engineering (10) | | docs and tests | [ ] |
-| G1 | Streaming with tool trace | optional | `tool-card.tsx` | yes | [ ] |
+| G1 | Streaming with tool trace | optional | `reply.tsx` | yes | [ ] |
 | G2 | "My usual" from past orders | optional | `usualDishes` in `orders.ts` | data yes; real LLM no | [ ] |
 | G3 | Live tracking pushed into chat (SSE) | optional | `api/orders/stream` | yes | [ ] |
 | B | Voice, Hinglish, time-of-day ideas | bonus (+30) | `use-voice.ts`, `prompt.ts`, `genie.tsx` | needs a real browser and LLM | [ ] |

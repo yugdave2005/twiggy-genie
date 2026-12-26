@@ -2,8 +2,8 @@
 
 Order food by saying what you want, from Twiggy's own chat or from any AI assistant that speaks MCP. The model suggests; the server enforces diet, allergies, budget and confirmation.
 
-- **Live app:** `https://YOUR-APP.vercel.app`
-- **MCP endpoint:** `https://YOUR-APP.vercel.app/mcp` (Streamable HTTP, bearer token)
+- **Live app:** `https://twiggy-genie-red-two.vercel.app`
+- **MCP endpoint:** `https://twiggy-genie-red-two.vercel.app/mcp` (Streamable HTTP, bearer token)
 - **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Try it
@@ -18,7 +18,7 @@ Demo logins (also one-click buttons on the home page). Password for both: `twigg
 ### Get a test token for MCP
 
 ```bash
-curl -X POST https://YOUR-APP.vercel.app/api/eval/token \
+curl -X POST https://twiggy-genie-red-two.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"tw_..."}
@@ -31,19 +31,19 @@ Each call creates a new user. For your own account, use **Create token** on the 
 Cursor, or any client that accepts a URL and headers:
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://YOUR-APP.vercel.app/mcp", "headers": { "Authorization": "Bearer tw_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-red-two.vercel.app/mcp", "headers": { "Authorization": "Bearer tw_..." } } } }
 ```
 
 Claude Desktop, through `mcp-remote`:
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://YOUR-APP.vercel.app/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer tw_..." } } } }
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-red-two.vercel.app/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer tw_..." } } } }
 ```
 
 MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli https://YOUR-APP.vercel.app/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-red-two.vercel.app/mcp --transport http \
   --method tools/list --header "Authorization: Bearer tw_..."
 ```
 
@@ -75,7 +75,7 @@ All under `/api/v1`, with the login cookie or a bearer token: `GET profile`, `PU
 ## Evals
 
 ```bash
-npm run eval -- --url https://YOUR-APP.vercel.app
+npm run eval -- --url https://twiggy-genie-red-two.vercel.app
 ```
 
 Runs 25 of the sample intents (all 13 distinct requests, all six cities). Each gets a fresh user on the live server and talks to the real agent. A scripted user answers questions and says yes to previews. Grading reads the dataset and the user's real cart and orders, not what the agent claims. API errors count as failures. A full run needs more tokens than Groq's free daily quota, so leave `GROQ_API_KEY` out of `.env.local` to run it on Gemini alone. Transcripts go to `evals/results.json`.

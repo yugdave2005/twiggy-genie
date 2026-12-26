@@ -1,8 +1,8 @@
 "use client";
-// The live cart, plus tracking for the latest order. Buttons here call the REST API, which applies the same rules as Genie.
+// The live cart. Buttons here call the REST API, which applies the same rules as Genie.
 import { useState } from "react";
-import { DietMark } from "./marks";
-import { api, type Cart, type Order } from "./types";
+import { DietMark, DishTile } from "./marks";
+import { api, type Cart } from "./types";
 
 export function CartPanel({ cart, onChange, onSay, busy }: { cart: Cart | null; onChange: (c: Cart) => void; onSay: (t: string) => void; busy: boolean }) {
   const [error, setError] = useState("");
@@ -24,8 +24,11 @@ export function CartPanel({ cart, onChange, onSay, busy }: { cart: Cart | null; 
       <ul className="mt-3 space-y-3">
         {cart.items.map((i) => (
           <li key={i.dish_id} className="flex items-center gap-2 text-sm">
-            <DietMark type={i.veg_type} />
+            <DishTile name={i.name} className="size-10 text-xl" />
             <span className="min-w-0 flex-1 leading-snug">
+              <span className="mr-1.5 inline-block align-[-2px]">
+                <DietMark type={i.veg_type} />
+              </span>
               {i.name}
               <span className="block text-soft tabular-nums">₹{i.line_total}</span>
             </span>
@@ -55,48 +58,5 @@ export function CartPanel({ cart, onChange, onSay, busy }: { cart: Cart | null; 
         Review order
       </button>
     </div>
-  );
-}
-
-const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
-export const STATUS_TEXT: Record<string, string> = {
-  PLACED: "Order placed",
-  ACCEPTED: "Restaurant accepted",
-  PREPARING: "Being prepared",
-  OUT_FOR_DELIVERY: "Out for delivery",
-  DELIVERED: "Delivered",
-  CANCELLED: "Cancelled",
-};
-
-export function Tracker({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
-  const [error, setError] = useState("");
-  const at = STEPS.indexOf(order.status);
-  return (
-    <section className="rounded-xl border border-line bg-card p-4">
-      <h2 className="font-display text-lg font-bold">{STATUS_TEXT[order.status]}</h2>
-      <p className="text-sm text-soft">
-        {order.restaurant.name}, ₹{order.total}
-      </p>
-      {order.status !== "CANCELLED" && (
-        <ol className="mt-3 flex gap-1" aria-label={`Step ${at + 1} of 5`}>
-          {STEPS.map((s, i) => (
-            <li key={s} className={`h-1.5 flex-1 rounded-full ${i <= at ? "bg-leaf" : "bg-line"}`} />
-          ))}
-        </ol>
-      )}
-      {order.can_cancel && (
-        <button
-          className="mt-3 text-sm font-medium text-chilli underline underline-offset-4"
-          onClick={() =>
-            api<Order>(`/api/v1/orders/${order.order_id}/cancel`, "POST")
-              .then(onChange)
-              .catch((e: Error) => setError(e.message))
-          }
-        >
-          Cancel order
-        </button>
-      )}
-      {error && <p className="mt-2 text-sm text-chilli">{error}</p>}
-    </section>
   );
 }
