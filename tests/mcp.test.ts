@@ -69,6 +69,14 @@ describe("MCP server", () => {
     expect((await call(client, "view_cart")).items).toEqual([]);
   });
 
+  it("accepts null for optional inputs, as some models send", async () => {
+    const client = await connect({ diet: "nonveg", city: "Bengaluru" });
+    const found = await call(client, "search_restaurants", { query: null, max_price: null, exclude_allergens: null, limit: 1 });
+    expect(found.no_match).toBe(false);
+    await call(client, "add_to_cart", { dish_id: "D0001", quantity: null, mode: null, replace_cart: null });
+    expect((await call(client, "preview_order", { max_total: null, acknowledge_high_value: null })).confirmation_id).toMatch(/^cnf_/);
+  });
+
   it("returns errors a model can act on, for allergen traps and bad input", async () => {
     const client = await connect({ diet: "nonveg", allergens: ["egg"], city: "Bengaluru" });
     const dishes = JSON.parse(fs.readFileSync("data/dishes.json", "utf8"));

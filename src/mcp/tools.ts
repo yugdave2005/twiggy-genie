@@ -31,6 +31,10 @@ async function run<T extends object>(ctx: Ctx, fn: (db: DB, userId: string) => P
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const orderId = z.string().max(100);
 
+/** Some models send null for "not given". Accept it and treat it as missing. */
+const noNulls = <T extends object>(args: T) =>
+  Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null)) as { [K in keyof T]: Exclude<T[K], null> };
+
 export function registerTools(server: McpServer) {
   server.registerTool(
     "search_restaurants",
@@ -41,29 +45,29 @@ export function registerTools(server: McpServer) {
         "The user's saved diet and allergies are always applied by the server and cannot be switched off. " +
         "Pass every constraint the user stated. If no_match is true, tell the user and offer the listed suggestions.",
       inputSchema: z.object({
-        query: z.string().max(200).optional().describe("Dish, cuisine or restaurant name, e.g. 'paneer biryani'. Leave out for a general search"),
+        query: z.string().max(200).nullish().describe("Dish, cuisine or restaurant name, e.g. 'paneer biryani'. Leave out for a general search"),
         cuisine: z
           .string()
           .max(50)
-          .optional()
+          .nullish()
           .describe("One of the cuisines in the catalogue, e.g. North Indian, South Indian, Chinese, Biryani, Desserts, Seafood, Healthy, Street Food"),
-        veg_only: z.boolean().optional(),
-        max_price: z.number().positive().optional().describe("Highest price per dish in rupees. Defaults to the user's saved budget"),
-        min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),
-        max_eta_minutes: z.number().positive().optional().describe("Longest delivery time in minutes"),
-        min_spice: z.number().int().min(0).max(5).optional().describe("Use 3 for 'spicy'"),
-        max_spice: z.number().int().min(0).max(5).optional().describe("Use 2 for 'mild'"),
+        veg_only: z.boolean().nullish(),
+        max_price: z.number().positive().nullish().describe("Highest price per dish in rupees. Defaults to the user's saved budget"),
+        min_rating: z.number().min(0).max(5).nullish().describe("Lowest restaurant rating"),
+        max_eta_minutes: z.number().positive().nullish().describe("Longest delivery time in minutes"),
+        min_spice: z.number().int().min(0).max(5).nullish().describe("Use 3 for 'spicy'"),
+        max_spice: z.number().int().min(0).max(5).nullish().describe("Use 2 for 'mild'"),
         exclude_allergens: z
           .array(z.string().max(40))
           .max(20)
-          .optional()
+          .nullish()
           .describe("Extra allergens to avoid, on top of the saved ones: dairy, gluten, soy, peanut, tree_nut, egg, shellfish"),
-        limit: z.number().int().min(1).max(10).optional().describe("Restaurants to return, default 5"),
+        limit: z.number().int().min(1).max(10).nullish().describe("Restaurants to return, default 5"),
       }),
       outputSchema: out.SearchOut,
       annotations: readOnly,
     },
-    (args, ctx) => run(ctx, (db, userId) => c.searchRestaurants(db, userId, args)),
+    (args, ctx) => run(ctx, (db, userId) => c.searchRestaurants(db, userId, noNulls(args))),
   );
 
   server.registerTool(
@@ -87,14 +91,14 @@ export function registerTools(server: McpServer) {
         "Refuses dishes that break the user's diet or allergies: do not retry those. A cart holds one restaurant.",
       inputSchema: z.object({
         dish_id: z.string().max(20).describe("e.g. D0001"),
-        quantity: z.number().int().min(0).max(20).optional().describe("Default 1"),
-        mode: z.enum(["add", "set"]).optional().describe("'add' (default) adds to the current quantity; 'set' makes it exactly this quantity"),
-        replace_cart: z.boolean().optional().describe("Only after the user agrees to drop a cart from another restaurant"),
+        quantity: z.number().int().min(0).max(20).nullish().describe("Default 1"),
+        mode: z.enum(["add", "set"]).nullish().describe("'add' (default) adds to the current quantity; 'set' makes it exactly this quantity"),
+        replace_cart: z.boolean().nullish().describe("Only after the user agrees to drop a cart from another restaurant"),
       }),
       outputSchema: out.CartOut,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    (args, ctx) => run(ctx, (db, userId) => c.addToCart(db, userId, args)),
+    (args, ctx) => run(ctx, (db, userId) => c.addToCart(db, userId, noNulls(args))),
   );
 
   server.registerTool(
@@ -117,16 +121,16 @@ export function registerTools(server: McpServer) {
         "Required before place_order. Checks the cart and returns the final summary with a confirmation_id valid for 10 minutes. " +
         "Show the summary to the user and STOP: wait for their explicit yes. Totals above ₹2,000 need the user to confirm a second time.",
       inputSchema: z.object({
-        max_total: z.number().positive().optional().describe("The budget the user stated for this order. The preview fails if the total is higher"),
+        max_total: z.number().positive().nullish().describe("The budget the user stated for this order. The preview fails if the total is higher"),
         acknowledge_high_value: z
           .boolean()
-          .optional()
+          .nullish()
           .describe("Set to true only after an earlier preview of this cart asked for it AND the user agreed to the total"),
       }),
       outputSchema: out.PreviewOut,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    (args, ctx) => run(ctx, (db, userId) => c.previewOrder(db, userId, args)),
+    (args, ctx) => run(ctx, (db, userId) => c.previewOrder(db, userId, noNulls(args))),
   );
 
   server.registerTool(
@@ -148,11 +152,11 @@ export function registerTools(server: McpServer) {
     {
       title: "Track order",
       description: "Status and timeline of an order. Leave order_id out for the most recent one.",
-      inputSchema: z.object({ order_id: orderId.optional() }),
+      inputSchema: z.object({ order_id: orderId.nullish() }),
       outputSchema: out.OrderOut,
       annotations: readOnly,
     },
-    ({ order_id }, ctx) => run(ctx, (db, userId) => c.trackOrder(db, userId, order_id)),
+    ({ order_id }, ctx) => run(ctx, (db, userId) => c.trackOrder(db, userId, order_id ?? undefined)),
   );
 
   server.registerTool(

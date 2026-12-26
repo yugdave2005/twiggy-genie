@@ -125,3 +125,23 @@ it("falls back to the second model when the first one is out of quota", async ()
   });
   expect(await r.text).toBe("Hello from the backup");
 });
+
+it("falls back when the first model fails mid-stream or answers with nothing", async () => {
+  const start = { type: "stream-start" as const, warnings: [] };
+  const finish = { type: "finish" as const, finishReason: { unified: "stop" as const, raw: undefined }, usage };
+  const broken = [
+    [start, { type: "error" as const, error: { message: "tool call validation failed" } }, finish],
+    [start, finish],
+  ];
+  const db = await getDb();
+  const { user, token } = await createEvalUser(db, { diet: "veg", city: "Pune" });
+  for (const chunks of broken) {
+    const first = new MockLanguageModelV4({ doStream: async () => ({ stream: simulateReadableStream({ chunks }) }) });
+    const r = await runGenie({
+      mcpUrl: "http://test.local/mcp", token, model: withFallback(first, scripted([call("view_cart"), say("Your cart is empty")])), usual: [],
+      profile: await getProfile(db, user.id),
+      history: () => [{ role: "user", content: "show my cart" }],
+    });
+    expect(await r.text).toBe("Your cart is empty");
+  }
+});

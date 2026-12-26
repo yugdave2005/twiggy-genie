@@ -23,7 +23,7 @@ One Next.js app. `src/mcp` and `src/app/api` are thin wrappers; every business r
 | `src/agent` | Prompt, agent loop, confirmation gate |
 | `src/app` | Routes and pages |
 | `src/db` | Schema, seed, connection |
-| `evals`, `tests` | End-to-end evals with an LLM; 50 tests without one |
+| `evals`, `tests` | End-to-end evals with an LLM; 52 tests without one |
 
 ## Auth
 
@@ -69,7 +69,7 @@ Computed from `placed_at` and the clock on each read, so there is no worker or c
 
 ## LLM
 
-`src/agent/model.ts` tries Groq first and hands the same call to Gemini if Groq fails, usually on its free token quota. Safety doesn't depend on which model answers, because the rules are in `src/commerce`. A full order turn is about 12,000 tokens over four calls.
+`src/agent/model.ts` tries Groq first and hands the same call to Gemini if Groq fails, usually on its free token quota. A provider can also fail after it starts streaming, so output is held until the first word or tool call; until then the switch is invisible. Safety doesn't depend on which model answers, because the rules are in `src/commerce`. A full order turn is about 12,000 tokens over four calls.
 
 ## Budget
 
