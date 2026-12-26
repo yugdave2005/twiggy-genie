@@ -56,11 +56,20 @@ export type SearchFilters = {
 
 const STOP = new Set(["a", "an", "the", "some", "something", "for", "me", "i", "want", "get", "order", "please", "food", "and", "with", "of", "dish", "dishes", "meal", "lunch", "dinner", "breakfast", "light", "good", "nice", "best", "tasty", "cheap"]);
 
+// Everyday words -> the catalogue's cuisine. Without this, "sweet" matched the NAME of "Sweet Corner 85", a dosa place.
+const CUISINE_WORDS: [RegExp, string][] = [
+  [/\b(?:sweets?|desserts?|meetha|mitha|mithai)\b(?!\s+(?:co|corner|express|house|junction|kitchen|point)\b)/gi, "Desserts"],
+  [/\b(?:snacks?|chatpata)\b/gi, "Street Food"],
+  [/\bhealthy\b/gi, "Healthy"],
+];
+const cuisineFor = (text: string) => CUISINE_WORDS.find(([words]) => text.search(words) >= 0)?.[1];
+
 /**
  * Assistants often put everything in `query` ("spicy veg food, no peanuts"). Words that are really filters
  * become filters here. They only ever ADD a restriction, so misreading one can't make a result less safe.
  */
 export function interpretQuery(f: SearchFilters): SearchFilters {
+  if (f.cuisine) f = { ...f, cuisine: cuisineFor(f.cuisine) ?? f.cuisine };
   if (!f.query) return f;
   const out = { ...f, exclude_allergens: [...(f.exclude_allergens ?? [])] };
   let q = f.query.toLowerCase();
@@ -72,11 +81,16 @@ export function interpretQuery(f: SearchFilters): SearchFilters {
   q = q.replace(/\b(?:no|without)\s+([a-z]+)/g, (all, w) => (avoid(w) ? " " : all));
   q = q.replace(/\b([a-z]+)[\s-]free\b/g, (all, w) => (avoid(w) ? " " : all));
   q = q.replace(/\b(?:less|not|non)[\s-](?:too\s)?spicy\b|\bmild\b/g, () => ((out.max_spice ??= 2), " "));
-  q = q.replace(/\bspicy\b/g, () => ((out.min_spice ??= 3), " "));
+  q = q.replace(/\b(?:spicy|teekha|tikha)\b/g, () => ((out.min_spice ??= 3), " "));
   q = q.replace(/\bjain\b/g, () => ((out.diet = "jain"), " "));
   // "non-veg" is not a filter: a non-veg user may still be happy with any dish.
   q = q.replace(/\bnon[\s-]?veg(?:etarian)?\b/g, " ");
   q = q.replace(/\bveg(?:etarian)?\b/g, () => ((out.veg_only = true), " "));
+  const cuisine = cuisineFor(q);
+  if (cuisine) {
+    out.cuisine ??= cuisine;
+    for (const [words] of CUISINE_WORDS) q = q.replace(words, " ");
+  }
   out.query = q;
   return out;
 }
@@ -174,7 +188,10 @@ export async function searchRestaurants(db: DB, userId: string, filters: SearchF
         suggestions.push(
           `${excludedByRestrictions} dishes matched but break the user's diet or allergies. Those limits are never relaxed. Offer a different dish or cuisine.`,
         );
-      else suggestions.push(`No open restaurant in ${user.city} has this. Say so, and offer something else.`);
+      else {
+        const here = [...new Set(rows.map(({ r }) => r.cuisine))].sort();
+        suggestions.push(`No open restaurant in ${user.city} has this. Say so, and offer something else. Cuisines available here: ${here.join(", ")}.`);
+      }
       if (similar.size) suggestions.push(`Safe dishes with a similar name: ${[...similar].slice(0, 5).join(", ")}.`);
       if (ws.length) {
         const closed = await db.select({ name: restaurants.name }).from(restaurants).where(and(eq(restaurants.city, user.city), eq(restaurants.isOpen, false)));

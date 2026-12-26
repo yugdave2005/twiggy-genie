@@ -214,6 +214,23 @@ describe("free-text queries", () => {
   });
 });
 
+describe("taste words", () => {
+  it("something sweet under Rs 200 finds desserts, not a restaurant called Sweet Corner", async () => {
+    const u = await makeUser(db, { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 300 });
+    for (const f of [{ query: "sweet" }, { query: "something sweet" }, { query: "meetha" }, { cuisine: "Sweets" }, { cuisine: "Desserts", query: "sweet dish" }]) {
+      const r = await searchRestaurants(db, u.id, { ...f, max_price: 200 });
+      expect(r.no_match, JSON.stringify(f)).toBe(false);
+      for (const x of r.restaurants) expect(x.cuisine).toBe("Desserts");
+    }
+    const named = await searchRestaurants(db, u.id, { query: "Sweet Corner 85" });
+    expect(named.restaurants[0].name).toBe("Sweet Corner 85");
+  });
+  it("lists what the city does have when there are no dessert places", async () => {
+    const u = await makeUser(db, { diet: "veg", city: "Mumbai" });
+    expect((await searchRestaurants(db, u.id, { query: "sweet" })).suggestions.join()).toContain("Cuisines available here: Biryani");
+  });
+});
+
 describe("search explains an empty result", () => {
   const ask = async (city: string, query: string, extra: object = {}) => {
     const u = await makeUser(db, { diet: "nonveg", city, ...extra });

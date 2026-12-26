@@ -23,7 +23,7 @@ One Next.js app. `src/mcp` and `src/app/api` are thin wrappers; every business r
 | `src/agent` | Prompt, agent loop, confirmation gate |
 | `src/app` | Routes and pages |
 | `src/db` | Schema, seed, connection |
-| `evals`, `tests` | End-to-end evals with an LLM; 52 tests without one |
+| `evals`, `tests` | End-to-end evals with an LLM; 54 tests without one |
 
 ## Auth
 
